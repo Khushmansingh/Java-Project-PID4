@@ -3,7 +3,6 @@ package main;
 import dao.AdminDAO;
 import exception.InvalidInputException;
 import model.Match;
-import model.MatchStat;
 import model.Player;
 import model.PlayerRole;
 import model.Sport;
@@ -114,32 +113,20 @@ public class SportifyApp {
                     case 3: manageVenues(); break;
                     case 4: scheduleMatch(); break;
                     case 5: enterResult(); break;
-                    case 6: printRows(consoleService.pointsTable()); break;
-                    case 7: printRows(consoleService.leaderboard()); break;
-                    case 8:
-                        printPlayers(consoleService.searchPlayers(readText("Player name or team: ")));
-                        break;
-                    case 9:
+                    case 6: viewPointsTable(); break;
+                    case 7:
                         printRows(consoleService.teamHistory(readText("Team ID: ")));
                         break;
-                    case 10: viewUpcomingFixtures(); break;
-                    case 11: importPlayers(); break;
-                    case 12:
+                    case 8: viewUpcomingFixtures(); break;
+                    case 9:
                         consoleService.exportAll(Path.of("reports"));
                         System.out.println("Reports saved in reports folder.");
                         break;
-                    case 13:
-                        System.out.println("Processed " + consoleService.processPendingResults()
-                                + " pending result(s).");
-                        break;
                     case 0: running = false; break;
-                    default: System.out.println("Choose a menu number from 0 to 13.");
+                    default: System.out.println("Choose a menu number from 0 to 9.");
                 }
             } catch (SQLException | IOException exception) {
                 System.out.println("Could not complete that action: " + exception.getMessage());
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                System.out.println("The action was interrupted.");
             } catch (RuntimeException exception) {
                 System.out.println("Could not complete that action: " + exception.getMessage());
             }
@@ -152,10 +139,8 @@ public class SportifyApp {
         System.out.println("\n1. Manage Teams       2. Manage Players");
         System.out.println("3. Manage Venues      4. Schedule Match");
         System.out.println("5. Enter Match Result 6. View Points Table");
-        System.out.println("7. View Top Performers 8. Search Player");
-        System.out.println("9. Team Match History 10. Upcoming Fixtures");
-        System.out.println("11. Import Players    12. Export Reports");
-        System.out.println("13. Process Results   0. Exit");
+        System.out.println("7. Team Match History 8. Upcoming Fixtures");
+        System.out.println("9. Export Reports     0. Exit");
     }
 
     private void manageTeams() throws SQLException {
@@ -274,41 +259,21 @@ public class SportifyApp {
         System.out.println("Match scheduled (" + sport + ").");
     }
 
-    private void enterResult() throws InterruptedException {
+    private void enterResult() throws SQLException {
         String matchId = readText("Match ID: ");
-        Sport sport = consoleService.getScheduledMatchSport(matchId);
-        if (sport == null) {
-            Sport fallback = consoleService.getDefaultSport();
-            String sportText = readText("Sport " + Arrays.toString(Sport.values()) + " (blank for " + fallback + "): ");
-            if (sportText.isBlank()) {
-                sport = fallback;
-            } else {
-                try {
-                    sport = Sport.valueOf(sportText.toUpperCase());
-                } catch (IllegalArgumentException exception) {
-                    throw new InvalidInputException("Sport must be FOOTBALL, CRICKET, or KABADDI.");
-                }
-            }
-        }
         int team1Score = askInt("Team 1 score: ");
         int team2Score = askInt("Team 2 score: ");
-        int statCount = askInt("Number of player stat rows: ");
-        List<String> playerIds = new ArrayList<>();
-        List<Integer> contributions = new ArrayList<>();
+        consoleService.recordResult(matchId, team1Score, team2Score);
+        System.out.println("Result saved and points table updated.");
+    }
 
-        for (int i = 0; i < statCount; i++) {
-            String playerId = readText("Player ID (" + sport.getPlayerPrefix() + "*): ");
-            if (!sport.allowsPlayerId(playerId)) {
-                throw new InvalidInputException("In a " + sport + " match, only "
-                        + sport.getPlayerPrefix() + "* players can play (invalid: " + playerId + ").");
-            }
-            playerIds.add(playerId);
-            contributions.add(askInt("Stat contribution: "));
+    private void viewPointsTable() throws SQLException {
+        String matchId = readText("Match ID: ");
+        if (matchId.isBlank()) {
+            System.out.println("Please enter a Match ID.");
+            return;
         }
-
-        List<MatchStat> stats = consoleService.readStats(matchId, sport, playerIds, contributions);
-        consoleService.enqueueResult(matchId, team1Score, team2Score, stats);
-        System.out.println("Result queued. Choose option 13 to process pending results.");
+        printRows(consoleService.matchPoints(matchId));
     }
 
     private void viewUpcomingFixtures() throws SQLException {
